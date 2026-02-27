@@ -24,3 +24,31 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+:root{
+  /* Capitán DOG palette */
+  --cd-orange: #f36a10;
+  --cd-orange-700: #d9550c;
+  --cd-brown: #5a3a24;
+  --cd-black: #111111;
+  --cd-white: #ffffff;
+
+  /* Neutrals */
+  --cd-bg: #fff7f0;          /* fondo cálido */
+  --cd-surface: #ffffff;     /* tarjetas */
+  --cd-border: #ece6df;
+  --cd-muted: #6b6b6b;
+
+  /* Shadows */
+  --cd-shadow: 0 10px 30px rgba(0,0,0,0.08);
+}
+
+/* Un baseline bonito */
+html, body {
+  height: 100%;
+}
+
+body {
+  background: var(--cd-bg);
+  color: var(--cd-black);
+}
