@@ -1,0 +1,21 @@
+export type StayDetailRow = {
+  stay_id: string;
+  dog_uuid: string | null;
+  id_perro: string | null;
+  nombre: string | null;
+  informacion_perro: string | null;
+  foto_perro_drive_id: string | null;
+  foto_vivienda_drive_id: string | null;
+  teléfono: string | null;
+  dirección: string | null;
+  pluscode: string | null;
+  notas_operativas: string | null;
+  itinerario_medicina_am: string | null;
+  itinerario_alimentacion_am: string | null;
+  itinerario_medicina_pm: string | null;
+  itinerario_alimentacion_pm: string | null;
+  fecha_ingreso: string | null;
+  fecha_salida: string | null;
+  estado: string | null;
+  tipo_actividad: string | null;
+};

@@ -66,7 +66,7 @@ export default function DogDetailPage() {
     setLoading(true);
     setErr(null);
 
-    const { data, error } = await supabase.from("dogs").select("*").eq("id_perro", id_perro).single();
+    const { data, error } = await supabase.from("dogs").select("*").eq("id_perro", id_perro).maybeSingle();
 
     if (error) {
       setErr(`${error.code ?? ""} ${error.message}`);
@@ -98,7 +98,7 @@ export default function DogDetailPage() {
         <button onClick={() => router.back()} style={styles.backBtn}>
           ← Volver
         </button>
-        <div style={{ fontWeight: 800 }}>Detalle</div>
+        <div style={styles.topTitle}>Detalle</div>
         <div />
       </div>
 
@@ -113,7 +113,7 @@ export default function DogDetailPage() {
         <div style={{ display: "grid", gap: 14 }}>
           {/* Header */}
           <div style={styles.card}>
-            <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
+            <div style={styles.headerRow}>
               {fotoPerro ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={fotoPerro} alt={dog.nombre ?? "Perro"} style={styles.heroImg} referrerPolicy="no-referrer" />
@@ -122,15 +122,14 @@ export default function DogDetailPage() {
               )}
 
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 18, fontWeight: 900 }}>
+                <div style={styles.name}>
                   {dog.nombre ?? "Sin nombre"}{" "}
-                  <span style={{ fontSize: 13, fontWeight: 700, color: "#666" }}>({dog.id_perro})</span>
+                  <span style={styles.idPill}>{dog.id_perro ?? "—"}</span>
                 </div>
 
-                <div style={{ marginTop: 4, color: "#555", fontSize: 13 }}>
+                <div style={styles.subLine}>
                   {[dog.raza, dog.sexo].filter(Boolean).join(" · ") || "—"}
                 </div>
-
                 {dog.informacion_perro && (
                   <div style={{ marginTop: 6, color: "#333", fontSize: 13 }}>{dog.informacion_perro}</div>
                 )}
@@ -172,7 +171,7 @@ export default function DogDetailPage() {
 
             {fotoCasa && (
               <div style={{ marginTop: 12 }}>
-                <div style={{ fontSize: 12, fontWeight: 800, marginBottom: 6, color: "#444" }}>Foto vivienda</div>
+                <div style={styles.smallTitle}>Foto vivienda</div>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={fotoCasa} alt="Vivienda" style={styles.houseImg} referrerPolicy="no-referrer" />
               </div>
@@ -214,24 +213,28 @@ const styles: Record<string, React.CSSProperties> = {
   page: { padding: 20, maxWidth: 900, margin: "0 auto" },
   topBar: { display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14 },
   backBtn: {
-    border: "1px solid #ddd",
+    border: "1px solid #e6ded6",
     background: "white",
-    borderRadius: 10,
+    borderRadius: 12,
     padding: "8px 12px",
     cursor: "pointer",
-    fontWeight: 700,
+    fontWeight: 600,
   },
+  topTitle: { fontWeight: 700, color: "#222" },
+  smallTitle: { fontSize: 12, fontWeight: 650, marginBottom: 6, color: "#444" },
 
   info: { padding: 12, color: "#444" },
   error: { padding: 12, border: "1px solid #ffb4b4", background: "#fff1f1", borderRadius: 10 },
 
-  card: { border: "1px solid #e6e6e6", borderRadius: 14, padding: 14, background: "white" },
-  sectionTitle: { fontWeight: 900, marginBottom: 10 },
+  card: { border: "1px solid #eee", borderRadius: 16, padding: 14, background: "white" },
+  sectionTitle: { fontWeight: 650, marginBottom: 10, color: "#222" },
 
-  heroImg: { width: 90, height: 90, borderRadius: 16, objectFit: "cover", border: "1px solid #eee" },
+  subLine: { marginTop: 6, color: "#555", fontSize: 13, lineHeight: 1.35 },
+
+  heroImg: { width: 98, height: 98, borderRadius: 16, objectFit: "cover", border: "1px solid #eee" },
   heroFallback: {
-    width: 90,
-    height: 90,
+    width: 98,
+    height: 98,
     borderRadius: 16,
     display: "grid",
     placeItems: "center",
@@ -239,12 +242,36 @@ const styles: Record<string, React.CSSProperties> = {
     background: "#fafafa",
     fontSize: 32,
   },
+  headerRow: { display: "flex", gap: 14, alignItems: "center" },
+
+  name: { fontSize: 18, fontWeight: 700, letterSpacing: -0.2 },
+
+  idPill: {
+    display: "inline-block",
+    fontSize: 11,
+    fontWeight: 700,
+    padding: "4px 10px",
+    borderRadius: 999,
+    background: "#fff2e8",
+    border: "1px solid #ffd6bd",
+    color: "#7a2e00",
+    verticalAlign: "middle",
+    marginLeft: 6,
+  },
 
   kv: { display: "grid", gridTemplateColumns: "140px 1fr", gap: 8, alignItems: "start" },
   k: { color: "#666", fontSize: 12, fontWeight: 800 },
   v: { color: "#222", fontSize: 13 },
 
-  link: { marginLeft: 10, fontSize: 12, fontWeight: 800, color: "#111", textDecoration: "underline" },
+  link: {
+    marginLeft: 10,
+    fontSize: 12,
+    fontWeight: 650,
+    color: "#f36a10",
+    textDecoration: "none",
+    borderBottom: "1px solid rgba(243,106,16,.35)",
+    paddingBottom: 1,
+  },
 
   houseImg: { width: "100%", maxWidth: 520, borderRadius: 14, border: "1px solid #eee" },
 

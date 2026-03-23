@@ -1,7 +1,9 @@
 "use client";
+
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { supabase } from "../../lib/supabaseClient";
+import RoleGuard from "../components/RoleGuard";
 
 type TabKey = "hoy" | "manana" | "proximos";
 
@@ -22,11 +24,9 @@ type AgendaRow = {
   estado?: string | null;
   monto?: number | string | null;
 
-  // stays
   fecha_ingreso?: string | null;
   fecha_salida?: string | null;
 
-  // compat
   proxima_fecha?: string | null;
   descripcion?: string | null;
   ddescripcion?: string | null;
@@ -35,6 +35,7 @@ type AgendaRow = {
 };
 
 type TipoFilter = "ALL" | "STAY" | "SERVICE" | "HEALTH";
+type PillVariant = "stayIn" | "stayOut" | "stayInTomorrow" | "neutral" | "muted";
 
 function driveImgUrl(fileId?: string | null) {
   if (!fileId) return null;
@@ -53,9 +54,11 @@ function isoToDatePE(dateStr?: string | null): Date | null {
 function ymdPE(d: Date) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Lima" }).format(d);
 }
+
 function todayYmdPE() {
   return ymdPE(new Date());
 }
+
 function tomorrowYmdPE() {
   const parts = ymdPE(new Date()).split("-").map(Number);
   const base = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
@@ -84,9 +87,7 @@ function viewNameFor(tab: TabKey) {
   return "v_agenda_proximos";
 }
 
-type PillVariant = "stayIn" | "stayOut" | "stayInTomorrow" | "neutral" | "muted";
-
-function pillStyle(variant: PillVariant): React.CSSProperties {
+function pillStyle(variant: PillVariant): CSSProperties {
   if (variant === "stayOut") return styles.pillSalida;
   if (variant === "stayIn") return styles.pillEstadia;
   if (variant === "stayInTomorrow") return styles.pillIngreso;
@@ -104,8 +105,8 @@ function computeStayPill(tab: TabKey, r: AgendaRow) {
   const hoy = todayYmdPE();
   const manana = tomorrowYmdPE();
 
-  const ing = r.fecha_ingreso ? ymdPE(isoToDatePE(r.fecha_ingreso)!) : null;
-  const sal = r.fecha_salida ? ymdPE(isoToDatePE(r.fecha_salida)!) : null;
+  const ing = r.fecha_ingreso ? ymdPE(isoToDatePE(r.fecha_ingreso) as Date) : null;
+  const sal = r.fecha_salida ? ymdPE(isoToDatePE(r.fecha_salida) as Date) : null;
 
   if (tab === "hoy") {
     if (sal === hoy && !salidaIndeterminada) return { text: "Salida", variant: "stayOut" as const };
@@ -138,6 +139,7 @@ export default function AgendaPage() {
 
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+
   const router = useRouter();
 
   async function load(t: TabKey) {
@@ -155,6 +157,7 @@ export default function AgendaPage() {
     }
 
     const list = (data ?? []) as AgendaRow[];
+
     list.sort((a, b) => {
       const daStr = pickDate(a);
       const dbStr = pickDate(b);
@@ -168,26 +171,21 @@ export default function AgendaPage() {
   }
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     load(tab);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab]);
 
-  const title = useMemo(() => {
-    if (tab === "hoy") return "Agenda";
-    if (tab === "manana") return "Agenda";
-    return "Agenda";
-  }, [tab]);
+  const title = useMemo(() => "Agenda", []);
 
   const filteredRows = useMemo(() => {
-    const f = tipoFilter;
-    if (f === "ALL") return rows;
-    return rows.filter((r) => (r.tipo ?? "").toUpperCase() === f);
+    if (tipoFilter === "ALL") return rows;
+    return rows.filter((r) => (r.tipo ?? "").toUpperCase() === tipoFilter);
   }, [rows, tipoFilter]);
 
   const stayCounters = useMemo(() => {
     if (tab !== "hoy") return { inStay: 0, outToday: 0 };
-    const hoy = todayYmdPE();
 
+    const hoy = todayYmdPE();
     let inStay = 0;
     let outToday = 0;
 
@@ -196,8 +194,7 @@ export default function AgendaPage() {
 
       const estado = (r.estado ?? "").trim();
       const salidaIndeterminada = estado.toLowerCase() === "salida indeterminada";
-
-      const sal = r.fecha_salida ? ymdPE(isoToDatePE(r.fecha_salida)!) : null;
+      const sal = r.fecha_salida ? ymdPE(isoToDatePE(r.fecha_salida) as Date) : null;
 
       if (sal === hoy && !salidaIndeterminada) outToday += 1;
       else inStay += 1;
@@ -207,128 +204,145 @@ export default function AgendaPage() {
   }, [rows, tab]);
 
   return (
-    <div style={styles.page}>
-      <div style={styles.headerCard}>
-        <div style={styles.headerTop}>
-          <div>
-            <div style={styles.h1}>{title}</div>
-            <div style={styles.sub}>
-              {tab === "hoy" ? "Hoy" : tab === "manana" ? "Mañana" : "Próximos"} · {filteredRows.length} eventos
+    <RoleGuard allowedRoles={["admin", "operador"]}>
+      <div style={styles.page}>
+        <div style={styles.headerCard}>
+          <div style={styles.headerTop}>
+            <div>
+              <div style={styles.h1}>{title}</div>
+              <div style={styles.sub}>
+                {tab === "hoy" ? "Hoy" : tab === "manana" ? "Mañana" : "Próximos"} · {filteredRows.length} eventos
+              </div>
+            </div>
+
+            <div style={styles.tabs}>
+              <button onClick={() => setTab("hoy")} style={tab === "hoy" ? styles.tabActive : styles.tab}>
+                Hoy
+              </button>
+              <button onClick={() => setTab("manana")} style={tab === "manana" ? styles.tabActive : styles.tab}>
+                Mañana
+              </button>
+              <button onClick={() => setTab("proximos")} style={tab === "proximos" ? styles.tabActive : styles.tab}>
+                Próximos
+              </button>
             </div>
           </div>
 
-          <div style={styles.tabs}>
-            <button onClick={() => setTab("hoy")} style={tab === "hoy" ? styles.tabActive : styles.tab}>Hoy</button>
-            <button onClick={() => setTab("manana")} style={tab === "manana" ? styles.tabActive : styles.tab}>Mañana</button>
-            <button onClick={() => setTab("proximos")} style={tab === "proximos" ? styles.tabActive : styles.tab}>Próximos</button>
-          </div>
-        </div>
-
-        <div style={styles.headerBottom}>
-          <div style={styles.filterRow}>
-            <span style={styles.filterLabel}>Tipo</span>
-            <select value={tipoFilter} onChange={(e) => setTipoFilter(e.target.value as TipoFilter)} style={styles.select}>
-              <option value="ALL">Todos</option>
-              <option value="STAY">Hospedaje</option>
-              <option value="SERVICE">Servicio</option>
-              <option value="HEALTH">Salud</option>
-            </select>
-          </div>
-
-          {tab === "hoy" && (
-            <div style={styles.kpis}>
-              <span style={pillStyle("stayIn")}>En estadía: {stayCounters.inStay}</span>
-              <span style={pillStyle("stayOut")}>Salidas hoy: {stayCounters.outToday}</span>
+          <div style={styles.headerBottom}>
+            <div style={styles.filterRow}>
+              <span style={styles.filterLabel}>Tipo</span>
+              <select
+                value={tipoFilter}
+                onChange={(e) => setTipoFilter(e.target.value as TipoFilter)}
+                style={styles.select}
+              >
+                <option value="ALL">Todos</option>
+                <option value="STAY">Hospedaje</option>
+                <option value="SERVICE">Servicio</option>
+                <option value="HEALTH">Salud</option>
+              </select>
             </div>
-          )}
+
+            {tab === "hoy" && (
+              <div style={styles.kpis}>
+                <span style={pillStyle("stayIn")}>En estadía: {stayCounters.inStay}</span>
+                <span style={pillStyle("stayOut")}>Salidas hoy: {stayCounters.outToday}</span>
+              </div>
+            )}
+          </div>
         </div>
-      </div>
 
-      {loading && <div style={styles.info}>Cargando…</div>}
-      {err && (
-        <div style={styles.error}>
-          <b>Error:</b> {err}
-        </div>
-      )}
+        {loading && <div style={styles.info}>Cargando…</div>}
+        {err && (
+          <div style={styles.error}>
+            <b>Error:</b> {err}
+          </div>
+        )}
 
-      {!loading && !err && filteredRows.length === 0 && <div style={styles.info}>No hay eventos.</div>}
+        {!loading && !err && filteredRows.length === 0 && (
+          <div style={styles.info}>No hay eventos.</div>
+        )}
 
-      <div style={styles.grid}>
-        {filteredRows.map((r, idx) => {
-          const img = driveImgUrl(r.foto_perro_drive_id);
-          const fecha = pickDate(r);
+        <div style={styles.grid}>
+          {filteredRows.map((r, idx) => {
+            const img = driveImgUrl(r.foto_perro_drive_id);
+            const fecha = pickDate(r);
+            const topTitle = r.titulo ?? r.servicio ?? r.tipo ?? "Evento";
+            const line2 = [r.nombre ? `${r.nombre}` : null, r.id_perro ? `(${r.id_perro})` : null]
+              .filter(Boolean)
+              .join(" ");
+            const desc = r.descripcion ?? r.ddescripcion ?? null;
 
-          const topTitle = r.titulo ?? r.servicio ?? r.tipo ?? "Evento";
+            const stayPill = computeStayPill(tab, r);
+            const estadoPill = computeEstadoFallbackPill(r);
 
-          const line2 = [r.nombre ? `${r.nombre}` : null, r.id_perro ? `(${r.id_perro})` : null].filter(Boolean).join(" ");
+            return (
+              <div
+                key={`${r.agenda_id ?? r.sheet_row_id ?? "row"}-${idx}`}
+                style={{ ...styles.card, cursor: r.id_perro ? "pointer" : "default" }}
+                onClick={() => {
+                  const rawId = String(r.agenda_id ?? "");
+                  const cleanId = rawId.includes(":") ? rawId.split(":")[1] : rawId;
 
-          const desc = r.descripcion ?? r.ddescripcion ?? null;
+                  router.push(
+                    `/agenda/${encodeURIComponent(String(r.tipo).toLowerCase())}/${encodeURIComponent(cleanId)}`
+                  );
+                }}
+              >
+                <div style={styles.cardTop}>
+                  <div style={styles.avatarWrap}>
+                    {img ? (
+                      <img
+                        src={img}
+                        alt={r.nombre ?? "Perro"}
+                        style={styles.avatar}
+                        loading="lazy"
+                        referrerPolicy="no-referrer"
+                        onError={(e) => {
+                          const el = e.currentTarget as HTMLImageElement;
+                          el.style.display = "none";
+                          const parent = el.parentElement;
+                          if (parent) {
+                            const fb = parent.querySelector("[data-fallback='1']") as HTMLElement | null;
+                            if (fb) fb.style.display = "grid";
+                          }
+                        }}
+                      />
+                    ) : null}
 
-          const stayPill = computeStayPill(tab, r);
-          const estadoPill = computeEstadoFallbackPill(r);
-
-          return (
-            <div
-              key={`${r.agenda_id ?? r.sheet_row_id ?? "row"}-${idx}`}
-              style={{ ...styles.card, cursor: r.id_perro ? "pointer" : "default" }}
-              onClick={() => r.id_perro && router.push(`/perros/${encodeURIComponent(r.id_perro)}`)}
-            >
-              <div style={styles.cardTop}>
-                <div style={styles.avatarWrap}>
-                  {img ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={img}
-                      alt={r.nombre ?? "Perro"}
-                      style={styles.avatar}
-                      loading="lazy"
-                      referrerPolicy="no-referrer"
-                      onError={(e) => {
-                        const el = e.currentTarget as HTMLImageElement;
-                        el.style.display = "none";
-                        const parent = el.parentElement;
-                        if (parent) {
-                          const fb = parent.querySelector("[data-fallback='1']") as HTMLElement | null;
-                          if (fb) fb.style.display = "grid";
-                        }
-                      }}
-                    />
-                  ) : null}
-
-                  <div data-fallback="1" style={{ ...styles.avatarFallback, display: img ? "none" : "grid" }}>
-                    🐶
+                    <div
+                      data-fallback="1"
+                      style={{ ...styles.avatarFallback, display: img ? "none" : "grid" }}
+                    >
+                      🐶
+                    </div>
                   </div>
+
+                  <div style={styles.cardText}>
+                    <div style={styles.cardTitle}>{topTitle}</div>
+                    <div style={styles.cardSubtitle}>{line2}</div>
+                  </div>
+
+                  <div style={styles.badge}>{fmtDateHuman(fecha)}</div>
                 </div>
 
-                <div style={styles.cardText}>
-                  <div style={styles.cardTitle}>{topTitle}</div>
-                  <div style={styles.cardSubtitle}>{line2}</div>
+                {desc && <div style={styles.desc}>{desc}</div>}
+
+                <div style={styles.metaRow}>
+                  {stayPill && <span style={pillStyle(stayPill.variant)}>{stayPill.text}</span>}
+                  {estadoPill && <span style={pillStyle(estadoPill.variant)}>{estadoPill.text}</span>}
+                  {r.tipo && <span style={styles.metaPill}>Tipo: {String(r.tipo).toUpperCase()}</span>}
                 </div>
-
-                <div style={styles.badge}>{fmtDateHuman(fecha)}</div>
               </div>
-
-              {desc && <div style={styles.desc}>{desc}</div>}
-
-              <div style={styles.metaRow}>
-                {stayPill && <span style={pillStyle(stayPill.variant)}>{stayPill.text}</span>}
-                {estadoPill && <span style={pillStyle(estadoPill.variant)}>{estadoPill.text}</span>}
-
-                {r.monto !== null && r.monto !== undefined && r.monto !== "" && (
-                  <span style={styles.metaPill}>Monto: {String(r.monto)}</span>
-                )}
-
-                {r.tipo && <span style={styles.metaPill}>Tipo: {String(r.tipo).toUpperCase()}</span>}
-              </div>
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
       </div>
-    </div>
+    </RoleGuard>
   );
 }
 
-const styles: Record<string, React.CSSProperties> = {
+const styles: Record<string, CSSProperties> = {
   page: { padding: 20, maxWidth: 1100, margin: "0 auto" },
 
   headerCard: {
@@ -339,7 +353,14 @@ const styles: Record<string, React.CSSProperties> = {
     marginBottom: 14,
   },
   headerTop: { display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 12 },
-  headerBottom: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginTop: 12, flexWrap: "wrap" },
+  headerBottom: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    marginTop: 12,
+    flexWrap: "wrap",
+  },
 
   h1: { fontSize: 18, fontWeight: 900, margin: 0 },
   sub: { fontSize: 12, color: "#666", marginTop: 4 },
@@ -391,7 +412,13 @@ const styles: Record<string, React.CSSProperties> = {
 
   cardText: { flex: 1, minWidth: 0 },
   cardTitle: { fontWeight: 900, fontSize: 14, lineHeight: 1.2, marginBottom: 4 },
-  cardSubtitle: { color: "#555", fontSize: 12, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" },
+  cardSubtitle: {
+    color: "#555",
+    fontSize: 12,
+    whiteSpace: "nowrap",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+  },
 
   badge: {
     fontSize: 12,
@@ -406,7 +433,14 @@ const styles: Record<string, React.CSSProperties> = {
   desc: { marginTop: 10, color: "#333", fontSize: 13, lineHeight: 1.35 },
 
   metaRow: { display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 },
-  metaPill: { fontSize: 12, padding: "6px 10px", borderRadius: 999, background: "#f6f6f6", border: "1px solid #eee", fontWeight: 800 },
+  metaPill: {
+    fontSize: 12,
+    padding: "6px 10px",
+    borderRadius: 999,
+    background: "#f6f6f6",
+    border: "1px solid #eee",
+    fontWeight: 800,
+  },
 
   pillEstadia: {
     fontSize: 12,

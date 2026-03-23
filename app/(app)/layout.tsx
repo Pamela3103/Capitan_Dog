@@ -3,13 +3,25 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { type CSSProperties } from "react";
+import { AuthProvider, useAuth } from "./context/AuthContext";
 
-export default function AppLayout({ children }: { children: React.ReactNode }) {
+function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const { profile, loading } = useAuth();
+
+  const role = profile?.role;
 
   const items = [
-    { href: "/agenda", label: "Agenda", icon: "/icons/agenda.png" },
-    { href: "/perros", label: "Perros", icon: "/icons/perro.png" },
+    ...(role === "admin" || role === "operador"
+      ? [
+          { href: "/agenda", label: "Agenda", icon: "/icons/agenda.png" },
+          { href: "/perros", label: "Perros", icon: "/icons/perro.png" },
+        ]
+      : []),
+    ...(role === "admin" || role === "movilidad"
+      ? [{ href: "/movilidad", label: "Movilidad", icon: "/icons/movilidad.png" }]
+      : []),
   ];
 
   return (
@@ -24,22 +36,27 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         </div>
 
         <nav style={styles.nav}>
-          {items.map((it) => {
-            const active = pathname === it.href || pathname.startsWith(it.href + "/");
-            return (
-              <Link
-                key={it.href}
-                href={it.href}
-                style={{ ...styles.navItem, ...(active ? styles.active : {}) }}
-              >
-                <Image src={it.icon} alt="" width={18} height={18} />
-                <span>{it.label}</span>
-              </Link>
-            );
-          })}
+          {loading ? (
+            <div style={styles.loadingText}>Cargando menú…</div>
+          ) : (
+            items.map((it) => {
+              const active = pathname === it.href || pathname.startsWith(it.href + "/");
+              return (
+                <Link
+                  key={it.href}
+                  href={it.href}
+                  style={{ ...styles.navItem, ...(active ? styles.active : {}) }}
+                >
+                  <Image src={it.icon} alt="" width={18} height={18} />
+                  <span>{it.label}</span>
+                </Link>
+              );
+            })
+          )}
         </nav>
 
         <div style={styles.bottom}>
+          {profile?.email && <div style={styles.userEmail}>{profile.email}</div>}
           <Link href="/login" style={styles.logout}>
             Cerrar sesión
           </Link>
@@ -51,7 +68,15 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   );
 }
 
-const styles: Record<string, React.CSSProperties> = {
+export default function AppLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <AuthProvider>
+      <AppShell>{children}</AppShell>
+    </AuthProvider>
+  );
+}
+
+const styles: Record<string, CSSProperties> = {
   shell: {
     display: "grid",
     gridTemplateColumns: "240px 1fr",
@@ -105,10 +130,24 @@ const styles: Record<string, React.CSSProperties> = {
     color: "white",
   },
 
+  loadingText: {
+    fontSize: 13,
+    color: "#6b6b6b",
+    padding: "10px 12px",
+  },
+
   bottom: {
     marginTop: "auto",
     paddingTop: 16,
     borderTop: "1px solid #ece6df",
+    display: "grid",
+    gap: 8,
+  },
+
+  userEmail: {
+    fontSize: 12,
+    color: "#6b6b6b",
+    wordBreak: "break-word",
   },
 
   logout: {

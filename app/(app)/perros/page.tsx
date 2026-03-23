@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabaseClient";
+import RoleGuard from "../components/RoleGuard";
 
 type DogRow = {
   id: string;
@@ -72,94 +73,112 @@ export default function PerrosPage() {
   }, [dogs, q, onlyPhoto]);
 
   return (
-    <div style={styles.page}>
-      <div style={styles.header}>
-        <div>
-          <h1 style={styles.h1}>Perros</h1>
-          <div style={styles.sub}>Listado</div>
-        </div>
-
-        <div style={styles.controls}>
-          <input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Buscar…"
-            style={styles.input}
-          />
-          <label style={styles.chk}>
-            <input type="checkbox" checked={onlyPhoto} onChange={(e) => setOnlyPhoto(e.target.checked)} />
-            Solo con foto
-          </label>
-        </div>
-      </div>
-
-      {loading && <div style={styles.info}>Cargando…</div>}
-      {err && (
-        <div style={styles.error}>
-          <b>Error:</b> {err}
-        </div>
-      )}
-
-      {!loading && !err && (
-        <>
-          <div style={styles.count}>{filtered.length} perros</div>
-
-          <div style={styles.grid}>
-            {filtered.map((d) => {
-              const img = driveImgUrl(d.foto_perro_drive_id);
-              return (
-                <button
-                  key={d.id}
-                  type="button"
-                  style={styles.cardBtn}
-                  onClick={() => router.push(`/perros/${encodeURIComponent(d.id_perro)}`)}
-                >
-                  <div style={styles.cardTop}>
-                    <div style={styles.avatarWrap}>
-                      {img ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={img}
-                          alt={d.nombre ?? d.id_perro}
-                          style={styles.avatar}
-                          referrerPolicy="no-referrer"
-                        />
-                      ) : (
-                        <div style={styles.avatarFallback}>🐶</div>
-                      )}
-                    </div>
-
-                    <div style={styles.text}>
-                      <div style={styles.idPill}>{d.id_perro}</div>
-                      <div style={styles.name}>{d.nombre ?? "Sin nombre"}</div>
-                      <div style={styles.meta}>
-                        {[d.raza, d.sexo].filter(Boolean).join(" · ") || "—"}
-                      </div>
-                    </div>
-
-                    <span style={styles.chev}>›</span>
-                  </div>
-
-                  {d.informacion_perro && <div style={styles.infoLine}>{d.informacion_perro}</div>}
-                </button>
-              );
-            })}
+    <RoleGuard allowedRoles={["admin", "operador"]}>
+      <div style={styles.page}>
+        <div style={styles.header}>
+          <div>
+            <h1 style={styles.h1}>Perros</h1>
+            <div style={styles.sub}>Listado</div>
           </div>
-        </>
-      )}
-    </div>
+
+          <div style={styles.controls}>
+            <input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Buscar…"
+              style={styles.input}
+            />
+            <label style={styles.chk}>
+              <input
+                type="checkbox"
+                checked={onlyPhoto}
+                onChange={(e) => setOnlyPhoto(e.target.checked)}
+              />
+              Solo con foto
+            </label>
+          </div>
+        </div>
+
+        {loading && <div style={styles.info}>Cargando…</div>}
+        {err && (
+          <div style={styles.error}>
+            <b>Error:</b> {err}
+          </div>
+        )}
+
+        {!loading && !err && (
+          <>
+            <div style={styles.count}>{filtered.length} perros</div>
+
+            <div style={styles.grid}>
+              {filtered.map((d) => {
+                const img = driveImgUrl(d.foto_perro_drive_id);
+
+                return (
+                  <button
+                    key={d.id}
+                    type="button"
+                    style={styles.cardBtn}
+                    onClick={() => router.push(`/perros/${encodeURIComponent(d.id_perro)}`)}
+                  >
+                    <div style={styles.cardTop}>
+                      <div style={styles.avatarWrap}>
+                        {img ? (
+                          <img
+                            src={img}
+                            alt={d.nombre ?? d.id_perro}
+                            style={styles.avatar}
+                            referrerPolicy="no-referrer"
+                          />
+                        ) : (
+                          <div style={styles.avatarFallback}>🐶</div>
+                        )}
+                      </div>
+
+                      <div style={styles.text}>
+                        <div style={styles.idPill}>{d.id_perro}</div>
+                        <div style={styles.name}>{d.nombre ?? "Sin nombre"}</div>
+                        <div style={styles.meta}>
+                          {[d.raza, d.sexo].filter(Boolean).join(" · ") || "—"}
+                        </div>
+                      </div>
+
+                      <span style={styles.chev}>›</span>
+                    </div>
+
+                    {d.informacion_perro && <div style={styles.infoLine}>{d.informacion_perro}</div>}
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        )}
+      </div>
+    </RoleGuard>
   );
 }
 
-const styles: Record<string, React.CSSProperties> = {
+const styles: Record<string, CSSProperties> = {
   page: { maxWidth: 1200, margin: "0 auto" },
 
-  header: { display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 12, marginBottom: 12 },
+  header: {
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "flex-end",
+    gap: 12,
+    marginBottom: 12,
+  },
   h1: { margin: 0, fontSize: 22, fontWeight: 700, letterSpacing: -0.2 },
   sub: { fontSize: 12, color: "#6b6b6b", marginTop: 4 },
 
   controls: { display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" },
-  input: { padding: "10px 12px", borderRadius: 12, border: "1px solid #e6ded6", minWidth: 260, outline: "none" },
+  input: {
+    padding: "10px 12px",
+    borderRadius: 12,
+    border: "1px solid #e6ded6",
+    minWidth: 260,
+    outline: "none",
+  },
   chk: { display: "flex", gap: 8, alignItems: "center", fontSize: 13, fontWeight: 600, color: "#333" },
 
   info: { padding: 12, color: "#444" },
@@ -208,8 +227,21 @@ const styles: Record<string, React.CSSProperties> = {
     marginBottom: 6,
   },
 
-  name: { fontSize: 14, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" },
-  meta: { fontSize: 12, color: "#666", fontWeight: 500, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" },
+  name: {
+    fontSize: 14,
+    fontWeight: 700,
+    whiteSpace: "nowrap",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+  },
+  meta: {
+    fontSize: 12,
+    color: "#666",
+    fontWeight: 500,
+    whiteSpace: "nowrap",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+  },
 
   chev: { color: "#f36a10", fontSize: 22, lineHeight: 1, paddingLeft: 8 },
 
